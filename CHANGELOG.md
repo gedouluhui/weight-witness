@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Bind transactional fault injection directly to the CLI module's OS dependency so Windows/Python matrix runs exercise publication and rollback failures deterministically.
+- Inject transactional publication and rollback faults directly so Windows and Python matrix runs exercise the exact replace operation deterministically.
 
 ## 0.1.1 — 2026-11-28
 

@@ -58,7 +58,7 @@ def _destinations(args, inputs):
         destinations.append(resolved)
 
 
-def _write_outputs(outputs):
+def _write_outputs(outputs, replace=None):
     """Publish paired reports with best-effort rollback on ordinary I/O failures.
 
     Each output is staged and backed up in a transaction directory on its own
@@ -68,6 +68,7 @@ def _write_outputs(outputs):
     original reports remain available for manual recovery.
     """
     transactions = []
+    replace = os.replace if replace is None else replace
     try:
         for path, content in outputs:
             if path is None:
@@ -83,11 +84,11 @@ def _write_outputs(outputs):
             # No user-controlled file is opened in write/truncate mode.
         for state in transactions:
             if state['target'].exists() or state['target'].is_symlink():
-                os.replace(state['target'], state['backup'])
+                replace(state['target'], state['backup'])
                 state['backed_up'] = True
             state['prepared'] = True
         for state in transactions:
-            os.replace(state['staged'], state['target'])
+            replace(state['staged'], state['target'])
             state['published'] = True
     except BaseException as exc:
         rollback_errors = []
@@ -96,7 +97,7 @@ def _write_outputs(outputs):
                 continue
             try:
                 if state['backed_up']:
-                    os.replace(state['backup'], state['target'])
+                    replace(state['backup'], state['target'])
                 elif state['published']:
                     state['target'].unlink(missing_ok=True)
             except OSError as rollback_exc:
