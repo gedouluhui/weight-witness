@@ -21,7 +21,7 @@ class OutputTransactionTests(unittest.TestCase):
 
         def replace(source, target):
             nonlocal failed
-            if Path(target) == self.second and not failed:
+            if Path(target).resolve() == self.second.resolve() and not failed:
                 failed = True
                 raise OSError('injected')
             return real_replace(source, target)
@@ -74,10 +74,10 @@ class OutputTransactionTests(unittest.TestCase):
 
         def replace(source, target):
             nonlocal failed_second, failed_rollback
-            if Path(target) == self.second and not failed_second:
+            if Path(target).resolve() == self.second.resolve() and not failed_second:
                 failed_second = True
                 raise OSError('injected publication failure')
-            if (failed_second and Path(target) == self.first
+            if (failed_second and Path(target).resolve() == self.first.resolve()
                     and Path(source).name == 'old' and not failed_rollback):
                 failed_rollback = True
                 raise OSError('injected rollback failure')
