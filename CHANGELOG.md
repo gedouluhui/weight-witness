@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind transactional fault injection directly to the CLI module's OS dependency so Windows/Python matrix runs exercise publication and rollback failures deterministically.
+
 ## 0.1.1 — 2026-11-28
 
 - Publish paired JSON/HTML outputs through staged backups and reverse-order rollback, retaining named recovery copies if restoration fails.

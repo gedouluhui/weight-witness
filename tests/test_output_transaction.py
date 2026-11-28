@@ -1,10 +1,11 @@
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from weight_witness.cli import _write_outputs
+from weight_witness import cli
 
 
 class OutputTransactionTests(unittest.TestCase):
@@ -26,14 +27,14 @@ class OutputTransactionTests(unittest.TestCase):
                 raise OSError('injected')
             return real_replace(source, target)
 
-        return patch('weight_witness.cli.os.replace', side_effect=replace)
+        return patch.object(cli, 'os', SimpleNamespace(replace=replace))
 
     def test_second_replace_failure_preserves_first_report(self):
         self.first.write_text('old-json')
         self.second.write_text('old-html')
         with self.fail_second_replace():
             with self.assertRaises(OSError):
-                _write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
+                cli._write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
         assert self.first.read_text() == 'old-json'
         assert self.second.read_text() == 'old-html'
         assert not list(self.root.glob('.weight-witness-*'))
@@ -41,7 +42,7 @@ class OutputTransactionTests(unittest.TestCase):
     def test_second_replace_failure_removes_first_new_report(self):
         with self.fail_second_replace():
             with self.assertRaises(OSError):
-                _write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
+                cli._write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
         assert not self.first.exists()
         assert not self.second.exists()
         assert not list(self.root.glob('.weight-witness-*'))
@@ -60,9 +61,9 @@ class OutputTransactionTests(unittest.TestCase):
             events.append('replace')
             return real_replace(source, target)
 
-        with patch('weight_witness.cli.Path.open', open_file), \
-                patch('weight_witness.cli.os.replace', side_effect=replace):
-            _write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
+        with patch.object(cli.Path, 'open', open_file), \
+                patch.object(cli, 'os', SimpleNamespace(replace=replace)):
+            cli._write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
         self.assertEqual(events[:2], ['stage', 'stage'])
         self.assertEqual(events.count('stage'), 2)
 
@@ -84,9 +85,9 @@ class OutputTransactionTests(unittest.TestCase):
                 raise OSError('injected rollback failure')
             return real_replace(source, target)
 
-        with patch('weight_witness.cli.os.replace', side_effect=replace):
+        with patch.object(cli, 'os', SimpleNamespace(replace=replace)):
             with self.assertRaisesRegex(OSError, 'rollback failed.*recovery files retained'):
-                _write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
+                cli._write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
         assert self.first.read_text() == 'new-json'
         assert self.second.read_text() == 'old-html'
         backups = list(self.root.glob('.weight-witness-*/old'))
@@ -96,7 +97,7 @@ class OutputTransactionTests(unittest.TestCase):
     def test_successful_publication_replaces_both_reports(self):
         self.first.write_text('old-json')
         self.second.write_text('old-html')
-        _write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
+        cli._write_outputs([(self.first, 'new-json'), (self.second, 'new-html')])
         assert self.first.read_text() == 'new-json'
         assert self.second.read_text() == 'new-html'
         assert not list(self.root.glob('.weight-witness-*'))
