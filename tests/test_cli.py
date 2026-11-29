@@ -1,3 +1,6 @@
+from contextlib import redirect_stdout
+import errno
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -6,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+from weight_witness import cli
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,6 +51,43 @@ class CliTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertEqual(json.loads(out.read_text()), json.loads(r.stdout))
         self.assertIn('Differences found', html.read_text(encoding='utf8'))
+
+    def test_closed_stdout_returns_operational_error_and_publishes_reports(self):
+        close_stdout = (
+            'import os, sys; '
+            'os.close(1); '
+            'from weight_witness.cli import main; '
+            'sys.exit(main())'
+        )
+        cases = (
+            (('inspect', self.a), 'valid', 'Structure validated'),
+            (('diff', self.a, self.b), 'different', 'Differences found'),
+        )
+        for args, status, headline in cases:
+            with self.subTest(command=args[0]):
+                output = self.root / f'{args[0]}.json'
+                page = self.root / f'{args[0]}.html'
+                r = subprocess.run(
+                    [sys.executable, '-c', close_stdout, *map(str, args),
+                     '--json', output, '--html', page],
+                    cwd=self.root, env=self.env, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE, text=True, encoding='utf8', timeout=30)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertNotIn('Traceback', r.stderr)
+                self.assertEqual(json.loads(output.read_text(encoding='utf8'))['status'], status)
+                self.assertIn(headline, page.read_text(encoding='utf8'))
+
+    def test_report_publication_error_remains_operational_error(self):
+        output = self.root / 'result.json'
+        stdout = StringIO()
+        failure = OSError(errno.EIO, 'injected publication failure')
+        with patch.object(cli, '_write_outputs', side_effect=failure), redirect_stdout(stdout):
+            result = cli.main(['inspect', str(self.a), '--json', str(output)])
+        self.assertEqual(result, 2)
+        error = json.loads(stdout.getvalue())
+        self.assertEqual(error['status'], 'error')
+        self.assertEqual(error['error'], 'injected publication failure')
+        self.assertFalse(output.exists())
 
     def test_corrupt_input_returns_error_not_pass(self):
         self.a.write_bytes(b'bad')

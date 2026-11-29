@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 — 2026-11-30
 
 - Inject transactional publication and rollback faults directly so Windows and Python matrix runs exercise the exact replace operation deterministically.
+
+## Unreleased
 
 ## 0.1.1 — 2026-11-28
 
