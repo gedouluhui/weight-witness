@@ -115,6 +115,29 @@ def _write_outputs(outputs, replace=None):
             shutil.rmtree(state['directory'], ignore_errors=True)
 
 
+def _write_stdout(text):
+    """Write and flush CLI output without leaking stdout failures to shutdown."""
+    try:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        # Retrying buffered output during interpreter shutdown would replace the
+        # CLI's operational exit status with Python's status 120. Redirect the
+        # descriptor so any remaining buffered bytes are safely discarded.
+        try:
+            stdout_fd = sys.stdout.fileno()
+            null_fd = os.open(os.devnull, os.O_WRONLY)
+            if null_fd != stdout_fd:
+                try:
+                    os.dup2(null_fd, stdout_fd)
+                finally:
+                    os.close(null_fd)
+        except (AttributeError, OSError, ValueError):
+            pass
+        return False
+    return True
+
+
 def main(argv=None):
     args = None
     try:
@@ -131,12 +154,13 @@ def main(argv=None):
         # before writing; immutable inputs are still required against hostile races.
         _destinations(args, inputs)
         _write_outputs([(args.json_path, data), (args.html_path, page)])
-        sys.stdout.write(data)
+        if not _write_stdout(data):
+            return 2
         return 1 if report['status'] in ('different', 'nonfinite') else 0
     except (FormatError, OSError, ValueError) as exc:
         message = (exc.strerror or type(exc).__name__) if isinstance(exc, OSError) else str(exc)
-        sys.stdout.write(json.dumps({'schema_version': 1, 'kind': getattr(args, 'command', 'cli'), 'status': 'error',
-                                    'error': message}, ensure_ascii=True, allow_nan=False) + '\n')
+        _write_stdout(json.dumps({'schema_version': 1, 'kind': getattr(args, 'command', 'cli'), 'status': 'error',
+                                  'error': message}, ensure_ascii=True, allow_nan=False) + '\n')
         return 2
 
 
