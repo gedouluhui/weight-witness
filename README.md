@@ -139,7 +139,7 @@ Expected: The actual weight changes are reported as different and exit 1.
 Evidence includes structural parser tests, real CLI round trips, output-alias protection, deterministic reports, and an optional official safetensors/NumPy oracle. Coverage is the documented safetensors dtype/path subset; it is not a model-quality, provenance, malware, or security verdict.
 
 ### Support status
-Version 0.1.1 is experimental and supports Python 3.10+ with no third-party runtime dependencies. The project is not published to PyPI according to the README. Maintenance is best-effort with no SLA.
+Version 0.1.2 is experimental and supports Python 3.10+ with no third-party runtime dependencies. The project is not published to PyPI according to the README. Maintenance is best-effort with no SLA.
 
 ### Limitations
 The scanner supports documented safetensors dtypes and simple relative shard basenames only. It favors portability over throughput, does not certify origin, and each output replacement is atomic but JSON plus HTML are not one filesystem transaction.
