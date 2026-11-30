@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "benchmark": "weight-witness-v3-synthetic-self-comparison",
+  "generated_utc": "2026-11-30T03:25:38.547758+00:00",
+  "hardware": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "logical_cpus": 20,
+    "total_memory_bytes": 34121420800,
+    "python": "3.12.3",
+    "python_implementation": "CPython",
+    "numpy": "2.4.6",
+    "weight_witness": "0.1.2"
+  },
+  "configuration": {
+    "backend": "numpy",
+    "dtype": "F32",
+    "compared_streams": 2,
+    "repetitions": 1,
+    "chunk_bytes": 8388608,
+    "pattern": "((index % 1009) - 504) / 503, little-endian F32"
+  },
+  "results": [
+    {
+      "elements": 1000000,
+      "dtype": "F32",
+      "payload_bytes_per_tensor": 4000000,
+      "bytes_read_per_repetition": 8000000,
+      "elapsed_seconds": {
+        "median": 0.20375870005227625,
+        "min": 0.20375870005227625,
+        "max": 0.20375870005227625,
+        "samples": [
+          0.20375870005227625
+        ]
+      },
+      "peak_rss_bytes": {
+        "median": 57614336,
+        "min": 57614336,
+        "max": 57614336,
+        "samples": [
+          57614336
+        ]
+      },
+      "throughput_elements_per_second": {
+        "median": 9815531.800540937,
+        "min": 9815531.800540937,
+        "max": 9815531.800540937,
+        "samples": [
+          9815531.800540937
+        ]
+      },
+      "throughput_gib_per_second": {
+        "median": 0.036565705390799556,
+        "min": 0.036565705390799556,
+        "max": 0.036565705390799556,
+        "samples": [
+          0.036565705390799556
+        ]
+      },
+      "verification": {
+        "status": "equal",
+        "metrics": {
+          "count": 1000000,
+          "finite_pairs": 1000000,
+          "changed_values": 0,
+          "outside_tolerance": 0,
+          "nonfinite_left": 0,
+          "nonfinite_right": 0,
+          "max_abs": 0.0,
+          "mean_abs": 0.0,
+          "rmse": 0.0,
+          "worst_index": 0
+        },
+        "left_sha256": "9d08ead2b429cb08ce5cd67a68ff4c432de760636a0e5b1f651503a03b7de1f2",
+        "right_sha256": "9d08ead2b429cb08ce5cd67a68ff4c432de760636a0e5b1f651503a03b7de1f2"
+      }
+    },
+    {
+      "elements": 100000000,
+      "dtype": "F32",
+      "payload_bytes_per_tensor": 400000000,
+      "bytes_read_per_repetition": 800000000,
+      "elapsed_seconds": {
+        "median": 3.9894201999995857,
+        "min": 3.9894201999995857,
+        "max": 3.9894201999995857,
+        "samples": [
+          3.9894201999995857
+        ]
+      },
+      "peak_rss_bytes": {
+        "median": 97087488,
+        "min": 97087488,
+        "max": 97087488,
+        "samples": [
+          97087488
+        ]
+      },
+      "throughput_elements_per_second": {
+        "median": 50132598.21565569,
+        "min": 50132598.21565569,
+        "max": 50132598.21565569,
+        "samples": [
+          50132598.21565569
+        ]
+      },
+      "throughput_gib_per_second": {
+        "median": 0.1867584817694712,
+        "min": 0.1867584817694712,
+        "max": 0.1867584817694712,
+        "samples": [
+          0.1867584817694712
+        ]
+      },
+      "verification": {
+        "status": "equal",
+        "metrics": {
+          "count": 100000000,
+          "finite_pairs": 100000000,
+          "changed_values": 0,
+          "outside_tolerance": 0,
+          "nonfinite_left": 0,
+          "nonfinite_right": 0,
+          "max_abs": 0.0,
+          "mean_abs": 0.0,
+          "rmse": 0.0,
+          "worst_index": 0
+        },
+        "left_sha256": "e1ec62e596b5c12e4f80c573ce39155a3caea15b039ceeba1bef1451bf47c7cf",
+        "right_sha256": "e1ec62e596b5c12e4f80c573ce39155a3caea15b039ceeba1bef1451bf47c7cf"
+      }
+    },
+    {
+      "elements": 1000000000,
+      "dtype": "F32",
+      "payload_bytes_per_tensor": 4000000000,
+      "bytes_read_per_repetition": 8000000000,
+      "elapsed_seconds": {
+        "median": 53.953294300008565,
+        "min": 53.953294300008565,
+        "max": 53.953294300008565,
+        "samples": [
+          53.953294300008565
+        ]
+      },
+      "peak_rss_bytes": {
+        "median": 97046528,
+        "min": 97046528,
+        "max": 97046528,
+        "samples": [
+          97046528
+        ]
+      },
+      "throughput_elements_per_second": {
+        "median": 37069098.85574276,
+        "min": 37069098.85574276,
+        "max": 37069098.85574276,
+        "samples": [
+          37069098.85574276
+        ]
+      },
+      "throughput_gib_per_second": {
+        "median": 0.13809315434002414,
+        "min": 0.13809315434002414,
+        "max": 0.13809315434002414,
+        "samples": [
+          0.13809315434002414
+        ]
+      },
+      "verification": {
+        "status": "equal",
+        "metrics": {
+          "count": 1000000000,
+          "finite_pairs": 1000000000,
+          "changed_values": 0,
+          "outside_tolerance": 0,
+          "nonfinite_left": 0,
+          "nonfinite_right": 0,
+          "max_abs": 0.0,
+          "mean_abs": 0.0,
+          "rmse": 0.0,
+          "worst_index": 0
+        },
+        "left_sha256": "3110046d07e1244ea278016797c852bc94c02a59254f4389a8024fbbde65c6d4",
+        "right_sha256": "3110046d07e1244ea278016797c852bc94c02a59254f4389a8024fbbde65c6d4"
+      }
+    }
+  ],
+  "notes": [
+    "One deterministic synthetic tensor is compared with itself; this measures scan/hash/metric throughput, not model quality.",
+    "File generation is excluded. Repeated reads may be served by the operating-system cache; this is not a cold-disk benchmark.",
+    "Throughput counts both tensor streams. Peak RSS is the worker high-water mark and includes Python and NumPy.",
+    "Each repetition runs in a fresh process. Median, minimum and maximum are reported without timing guarantees."
+  ]
+}

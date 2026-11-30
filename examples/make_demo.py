@@ -54,10 +54,10 @@ def make(output):
         save(resharded/file, {name: tensors[name] for name in selected})
         mapping.update({name: file for name in selected})
     index = {'metadata': {'total_size': sum(len(values)*4 for _, _, values in tensors.values())}, 'weight_map': mapping}
-    (resharded/'model.safetensors.index.json').write_text(json.dumps(index, indent=2)+'\n', encoding='utf8')
+    (resharded/'model.safetensors.index.json').write_text(json.dumps(index, indent=2)+'\n', encoding='utf8', newline='\n')
     broken = output/'broken'; shutil.copytree(resharded, broken)
     index['weight_map'][names[0]] = mapping[names[1]]
-    (broken/'model.safetensors.index.json').write_text(json.dumps(index, indent=2)+'\n', encoding='utf8')
+    (broken/'model.safetensors.index.json').write_text(json.dumps(index, indent=2)+'\n', encoding='utf8', newline='\n')
     return {'example': 'synthetic, not trained model weights', 'tensors_in_base': len(tensors),
             'controls': {'base_vs_resharded': 'equal', 'base_vs_candidate': 'different', 'broken_index': 'error'}}
 

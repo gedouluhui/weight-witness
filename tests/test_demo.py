@@ -31,6 +31,8 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(render.returncode, 0, render.stderr)
             self.assertIn('Synthetic weights', (pages/'index.html').read_text(encoding='utf8'))
             self.assertTrue((pages/'report.json').is_file())
+            self.assertNotIn(b'\r\n', (pages/'index.html').read_bytes())
+            self.assertNotIn(b'\r\n', (pages/'report.json').read_bytes())
             repeat = subprocess.run([sys.executable, str(ROOT/'examples/make_demo.py'), '--output', str(output)], capture_output=True, text=True, timeout=30)
             self.assertNotEqual(repeat.returncode, 0, 'demo must not overwrite an existing directory')
 

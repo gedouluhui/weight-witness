@@ -8,7 +8,7 @@ Audit local safetensors shard ownership and compare tensor values, without loadi
 
 [![Audit tests](https://github.com/gedouluhui/weight-witness/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/weight-witness/actions/workflows/ci.yml)
 
-> Experimental v0.1.1. Original code under MIT. No GPU or API key. No third-party runtime dependencies. A weight-artifact check is **not** a model-quality, provenance, or security verdict.
+> Experimental v0.1.2. Original code under MIT. No GPU or API key. The base install has no third-party runtime dependencies; the optional `[fast]` extra adds NumPy. A weight-artifact check is **not** a model-quality, provenance, or security verdict.
 
 ![Actual synthetic checkpoint diff report](docs/demo/preview.png)
 
@@ -26,6 +26,8 @@ Python 3.10 or newer:
 git clone https://github.com/gedouluhui/weight-witness.git
 cd weight-witness
 python -m pip install .
+# Optional CPU acceleration; auto uses it when present and otherwise uses Python:
+python -m pip install '.[fast]'
 python examples/make_demo.py --output artifacts/demo
 
 # Same tensor values, different shard layout: exit 0, status equal
@@ -38,7 +40,7 @@ weight-witness diff artifacts/demo/base artifacts/demo/candidate --json artifact
 weight-witness inspect artifacts/demo/broken
 ```
 
-Open `artifacts/diff.html` directly in a browser. Search tensor names, show differences only, select a tensor in the fingerprint strip, and expand its evidence. It works offline; all rows remain readable with JavaScript disabled. The generated demo is **synthetic**, not a trained language model. Choose a fresh output directory when rerunning the generator; it refuses to overwrite existing directories.
+Open `artifacts/diff.html` directly in a browser. Summary counts and a short “Review first” list come before the evidence. Search displayed tensor names, show differences only, select a tensor in the fingerprint strip, and expand its evidence. HTML shows at most 1,000 highest-priority rows by default; `--html-top-n N` changes that limit and any omitted rows are stated explicitly. JSON/stdout always remains complete. It works offline and displayed rows remain readable with JavaScript disabled. The generated demo is **synthetic**, not a trained language model. Choose a fresh output directory when rerunning the generator; it refuses to overwrite existing directories.
 
 Prefer module invocation? Every command also works as `python -m weight_witness ...`. The project is not published to PyPI; `pip install weight-witness` is **not** the documented installation route.
 
@@ -47,7 +49,7 @@ Prefer module invocation? Every command also works as `python -m weight_witness 
 ```sh
 weight-witness inspect ./model.safetensors --html ./audit.html
 weight-witness inspect ./checkpoint/model.safetensors.index.json --json ./audit.json
-weight-witness diff ./before ./after --atol 0.00001 --rtol 0.0001 --html ./changes.html
+weight-witness diff ./before ./after --atol 0.00001 --rtol 0.0001 --backend numpy --html ./changes.html --html-top-n 500
 ```
 
 Directories resolve in this order: `model.safetensors.index.json`, `model.safetensors`, or exactly one `*.safetensors` file. Ambiguous directories fail rather than choosing an arbitrary file. Index shard values must be simple relative basenames; nested paths and symlinks are deliberately unsupported.
@@ -68,12 +70,12 @@ A CI job can simply run `weight-witness diff expected actual`. Choose tolerances
 - **Exact-byte-only types:** BOOL, U8/I8, U16/I16, U32/I32, U64/I64, F64, F8_E4M3 and F8_E5M2. No numerical-health claims for these types. Packed and unknown future dtypes are rejected.
 - **Tolerance:** `abs(right - left) <= atol + rtol * abs(left)`. The left side is the reference. Both tolerances must be finite and nonnegative. `equal` means identical tensor payload hashes; `close` permits different bytes within the rule, including +0 versus -0.
 - **Structure:** duplicate JSON keys, invalid Unicode, unsigned-64-bit dimension overflow, bad lengths, gaps/overlaps/trailing data, wrong shape byte counts, missing shards, duplicate or wrong ownership, and inconsistent declared total size are rejected.
-- **Budgets:** 16 MiB per header/index, 100,000 tensors, 4,096 shards, at most 64 dimensions. Streaming chunks default to 1 MiB and are configurable from 1 byte to 64 MiB. Memory is O(header metadata + output rows + chunk), **not** constant memory in tensor count. Large header sets and HTML reports can still be expensive.
+- **Budgets:** 16 MiB per header/index, 100,000 tensors, 4,096 shards, at most 64 dimensions. Streaming chunks default to 1 MiB and are configurable from 1 byte to 64 MiB. Memory is O(header metadata + output rows + chunk), **not** constant memory in tensor count. The NumPy kernel uses fixed 65,536-element reduction windows independent of I/O chunk size, preserving chunk-invariant reports. HTML evidence is capped at 1,000 rows by default; JSON output is not truncated.
 - **Snapshot assumption:** source size, mtime and inode/device are checked around reads. This detects ordinary changes, not a malicious concurrent writer. Use stable, immutable checkpoint copies. Reports expose payload and header hashes, not signed authenticity.
-- **Privacy:** no networking or telemetry. Reports omit absolute input paths and arbitrary metadata values, but tensor/shard names can still be private. Inspect before sharing. An HTML report includes all tensor rows; a UI filter does not redact hidden rows.
+- **Privacy:** no networking or telemetry. Reports omit absolute input paths and arbitrary metadata values, but tensor/shard names can still be private. Inspect before sharing. HTML includes only its displayed top-N rows; a UI filter does not redact those rows, and JSON can contain the complete inventory.
 - **Output atomicity:** each output replacement is atomic, but JSON and HTML are not one filesystem transaction. An OS failure during the second replacement can leave the first output updated.
 
-Pure-Python scanning reads **all** supported float values. It favors portability and inspectability over throughput; no multi-billion-parameter or GPU performance claim is made. This is not a LoRA merger, quantization validator, training debugger, model evaluator, or replacement for the official loader.
+The portable backend reads **all** supported float values and remains dependency-free. With `.[fast]`, `backend='auto'` (the default) selects a bounded NumPy CPU kernel; `--backend python` forces the fallback and `--backend numpy` fails clearly if NumPy is absent. Both backends hash the same bytes, count BF16/F32/F16 nonfinites, keep the first worst-index tie, and produce chunk-invariant reports. Mean/RMSE use deterministic window reductions in the fast path and may differ from the portable compensated per-element sum only by floating-point rounding. This is not a LoRA merger, quantization validator, training debugger, model evaluator, GPU accelerator, or replacement for the official loader.
 
 ## Python API
 
@@ -81,8 +83,9 @@ Pure-Python scanning reads **all** supported float values. It favors portability
 from weight_witness.compare import inspect_checkpoint, compare_checkpoints
 from weight_witness.report import render_html
 
-report = compare_checkpoints("before", "after", atol=0.0, rtol=0.0)
+report = compare_checkpoints("before", "after", atol=0.0, rtol=0.0, backend="auto")
 assert report["status"] in {"equal", "close", "different"}
+page = render_html(report, top_n=500)  # None renders every row
 # Invalid or unsupported artifacts raise weight_witness.checkpoint.FormatError.
 ```
 
@@ -100,6 +103,24 @@ python -m unittest discover -s tests -p test_oracle.py -v
 ```
 
 The oracle uses the official writer/reader, independently compares metrics with NumPy float64, and tests changed layouts and incorrect ownership. Without those optional packages, the oracle tests are marked skipped, not passed. Symlink rejection tests can skip on Windows without symlink privileges; CI provides a Linux path as well. See [verification notes](docs/VERIFICATION.md) for actual release checks and untested areas.
+
+## Synthetic performance evidence
+
+The published [v3 benchmark JSON](docs/benchmarks-v3.json) records a deterministic F32 self-comparison on Windows 11 AMD64, Intel64 Family 6 Model 154 Stepping 3, 20 logical CPUs, 34,121,420,800 bytes RAM, Python 3.12.3 and NumPy 2.4.6. One fresh worker and one timed repetition were used per size with an 8 MiB I/O chunk.
+
+| Elements | Elapsed | Peak RSS | Throughput (both streams) |
+|---:|---:|---:|---:|
+| 1,000,000 | 0.204 s | 54.9 MiB | 9.82M elements/s · 0.037 GiB/s |
+| 100,000,000 | 3.989 s | 92.6 MiB | 50.13M elements/s · 0.187 GiB/s |
+| 1,000,000,000 | 53.953 s | 92.6 MiB | 37.07M elements/s · 0.138 GiB/s |
+
+Reproduce from the repository after installing `.[fast]`:
+
+```sh
+python tools/benchmark_fast.py --sizes 1000000 100000000 1000000000 --repetitions 1 --output docs/benchmarks-v3.json
+```
+
+Generation time is excluded. Throughput counts both tensor streams read by the comparison. Repeated reads may hit the operating-system cache; these are not cold-disk, GPU, real-model, or statistically guaranteed results. Peak RSS includes Python and NumPy. The 1M case includes proportionally more process/import overhead, and the 1B rate is lower than 100M on this host.
 
 ## Why another tool?
 
@@ -136,10 +157,10 @@ weight-witness diff artifacts/demo/base artifacts/demo/candidate --json artifact
 Expected: The actual weight changes are reported as different and exit 1.
 
 ### Evidence and coverage boundaries
-Evidence includes structural parser tests, real CLI round trips, output-alias protection, deterministic reports, and an optional official safetensors/NumPy oracle. Coverage is the documented safetensors dtype/path subset; it is not a model-quality, provenance, malware, or security verdict.
+Evidence includes structural parser tests, real CLI round trips, output-alias protection, deterministic reports, portable/NumPy parity for BF16 and nonfinites, worst-index ties, chunk invariance, HTML truncation, an optional official safetensors/NumPy oracle, and published 1M/100M/1B synthetic benchmarks. Coverage is the documented safetensors dtype/path subset; it is not a model-quality, provenance, malware, or security verdict.
 
 ### Support status
-Version 0.1.2 is experimental and supports Python 3.10+ with no third-party runtime dependencies. The project is not published to PyPI according to the README. Maintenance is best-effort with no SLA.
+Version 0.1.2 is experimental and supports Python 3.10+. The base install has no third-party runtime dependencies; `.[fast]` optionally installs NumPy. The project is not published to PyPI according to the README. Maintenance is best-effort with no SLA.
 
 ### Limitations
-The scanner supports documented safetensors dtypes and simple relative shard basenames only. It favors portability over throughput, does not certify origin, and each output replacement is atomic but JSON plus HTML are not one filesystem transaction.
+The scanner supports documented safetensors dtypes and simple relative shard basenames only. The optional NumPy path is CPU streaming code, not a GPU or cold-disk guarantee; it does not certify origin. HTML is top-N by default while JSON remains complete, and each output replacement is atomic but JSON plus HTML are not one filesystem transaction.

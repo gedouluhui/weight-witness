@@ -1,6 +1,10 @@
 name: audit-tests
 on:
   push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
   pull_request:
 permissions:
   contents: read
@@ -57,10 +61,13 @@ jobs:
               names = set(wheel.namelist())
               assert 'weight_witness/cli.py' in names
               assert 'weight_witness/checkpoint.py' in names
+              assert 'weight_witness/numpy_backend.py' in names
               assert any(name.endswith('.dist-info/METADATA') for name in names)
           with tarfile.open(sdists[0]) as sdist:
               names = sdist.getnames()
               for suffix in ('pyproject.toml', 'src/weight_witness/cli.py',
+                             'src/weight_witness/numpy_backend.py',
+                             'tools/benchmark_fast.py', 'docs/benchmarks-v3.json',
                              'tests/test_output_transaction.py',
                              'tests/test_safetensors_compatibility.py'):
                   assert any(name.endswith('/' + suffix) for name in names), suffix

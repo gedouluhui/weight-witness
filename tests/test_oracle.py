@@ -46,11 +46,43 @@ class NativeOracleTests(unittest.TestCase):
                 aa = self.load(str(left))['x'].astype(np.float64)
                 bb = self.load(str(right))['x'].astype(np.float64)
                 delta = np.abs(bb-aa)
-                result = compare_checkpoints(left, right, chunk_bytes=7)['tensors'][0]['metrics']
-                self.assertEqual(result['max_abs'], float(delta.max()))
-                self.assertEqual(result['worst_index'], int(delta.argmax()))
-                self.assertAlmostEqual(result['mean_abs'], float(delta.mean()), places=14)
-                self.assertAlmostEqual(result['rmse'], float(np.sqrt(np.mean(delta**2))), places=14)
+                for backend in ('python', 'numpy'):
+                    for chunk in (7, 1048576):
+                        with self.subTest(backend=backend, chunk=chunk):
+                            result = compare_checkpoints(left, right, chunk_bytes=chunk, backend=backend)['tensors'][0]['metrics']
+                            self.assertEqual(result['max_abs'], float(delta.max()))
+                            self.assertEqual(result['worst_index'], int(delta.argmax()))
+                            self.assertAlmostEqual(result['mean_abs'], float(delta.mean()), places=12)
+                            self.assertAlmostEqual(result['rmse'], float(np.sqrt(np.mean(delta**2))), places=12)
+
+    def test_bf16_nonfinite_and_worst_tie_oracle_for_both_backends(self):
+        from weight_witness.compare import compare_checkpoints
+        np = self.np
+        # Construct BF16 bytes independently of the production decoder.
+        left_bits = np.array([0x0000, 0x3f80, 0x3f80, 0x7f80, 0xff80, 0x7fc0], dtype='<u2')
+        right_bits = np.array([0x8000, 0x4000, 0x4000, 0x7f80, 0xff80, 0x7fc0], dtype='<u2')
+        def write(path, bits):
+            header = b'{"x":{"dtype":"BF16","shape":[6],"data_offsets":[0,12]}}'
+            path.write_bytes(struct.pack('<Q', len(header)) + header + bits.tobytes())
+        left, right = self.root/'bf16-left.safetensors', self.root/'bf16-right.safetensors'
+        write(left, left_bits); write(right, right_bits)
+        def decode(bits):
+            return (bits.astype('<u4') << 16).view('<f4').astype(np.float64)
+        a, b = decode(left_bits), decode(right_bits)
+        finite = np.isfinite(a) & np.isfinite(b)
+        delta = np.abs(b[finite] - a[finite])
+        expected_worst = int(np.flatnonzero(finite)[np.flatnonzero(delta == delta.max())[0]])
+        for backend in ('python', 'numpy'):
+            for chunk in (1, 5, 1048576):
+                with self.subTest(backend=backend, chunk=chunk):
+                    metrics = compare_checkpoints(left, right, backend=backend, chunk_bytes=chunk)['tensors'][0]['metrics']
+                    self.assertEqual(metrics['finite_pairs'], int(finite.sum()))
+                    self.assertEqual(metrics['nonfinite_left'], int((~np.isfinite(a)).sum()))
+                    self.assertEqual(metrics['nonfinite_right'], int((~np.isfinite(b)).sum()))
+                    self.assertEqual(metrics['max_abs'], float(delta.max()))
+                    self.assertEqual(metrics['worst_index'], expected_worst)
+                    self.assertAlmostEqual(metrics['mean_abs'], float(delta.mean()), places=12)
+                    self.assertAlmostEqual(metrics['rmse'], float(np.sqrt(np.mean(delta**2))), places=12)
 
     def test_resharding_is_equal_and_wrong_ownership_rejected(self):
         from weight_witness.compare import compare_checkpoints

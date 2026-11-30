@@ -15,6 +15,9 @@ dependencies = []
 keywords = ["safetensors", "checkpoint", "model-weights", "audit", "machine-learning"]
 classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3", "Operating System :: OS Independent", "Topic :: Scientific/Engineering :: Artificial Intelligence"]
 
+[project.optional-dependencies]
+fast = ["numpy>=1.24"]
+
 [project.scripts]
 weight-witness = "weight_witness.cli:main"
 

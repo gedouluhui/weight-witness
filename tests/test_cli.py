@@ -1,5 +1,6 @@
 from contextlib import redirect_stdout
 import errno
+import importlib.util
 from io import StringIO
 import json
 import os
@@ -45,12 +46,44 @@ class CliTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout)['status'], 'close')
 
+    def test_backend_selection_is_exposed_and_validated(self):
+        python = self.run_cli('diff', self.a, self.b, '--backend', 'python')
+        self.assertEqual(python.returncode, 1, python.stderr)
+        self.assertEqual(json.loads(python.stdout)['policy']['backend'], 'python')
+        auto = self.run_cli('inspect', self.a, '--backend', 'auto')
+        self.assertEqual(auto.returncode, 0, auto.stderr)
+        self.assertIn(json.loads(auto.stdout)['backend'], ('python', 'numpy'))
+        invalid = self.run_cli('diff', self.a, self.b, '--backend', 'gpu')
+        self.assertEqual(invalid.returncode, 2)
+        self.assertEqual(json.loads(invalid.stdout)['status'], 'error')
+
+    @unittest.skipUnless(importlib.util.find_spec('numpy') is not None, 'optional NumPy backend')
+    def test_numpy_backend_cli_matches_portable_metrics(self):
+        portable = json.loads(self.run_cli('diff', self.a, self.b, '--backend', 'python').stdout)
+        fast = json.loads(self.run_cli('diff', self.a, self.b, '--backend', 'numpy').stdout)
+        self.assertEqual(fast['policy']['backend'], 'numpy')
+        self.assertEqual(fast['tensors'][0]['metrics'], portable['tensors'][0]['metrics'])
+
     def test_json_and_html_are_real_outputs(self):
         out, html = self.root/'result.json', self.root/'result.html'
         r = self.run_cli('diff', self.a, self.b, '--json', out, '--html', html)
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertEqual(json.loads(out.read_text()), json.loads(r.stdout))
         self.assertIn('Differences found', html.read_text(encoding='utf8'))
+
+    def test_html_top_n_is_configurable_and_explicit(self):
+        header = (b'{"a":{"dtype":"F32","shape":[1],"data_offsets":[0,4]},'
+                  b'"b":{"dtype":"F32","shape":[1],"data_offsets":[4,8]}}')
+        self.a.write_bytes(struct.pack('<Q', len(header)) + header + struct.pack('<ff', 1, 2))
+        page = self.root/'top.html'
+        result = self.run_cli('inspect', self.a, '--html', page, '--html-top-n', '1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rendered = page.read_text(encoding='utf8')
+        self.assertIn('Showing top 1 of 2 tensors', rendered)
+        self.assertIn('1 lower-priority rows omitted', rendered)
+        invalid = self.run_cli('inspect', self.a, '--html-top-n', '0')
+        self.assertEqual(invalid.returncode, 2)
+        self.assertEqual(json.loads(invalid.stdout)['status'], 'error')
 
     def test_closed_stdout_returns_operational_error_and_publishes_reports(self):
         close_stdout = (

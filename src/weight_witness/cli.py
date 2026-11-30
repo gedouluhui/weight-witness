@@ -32,8 +32,12 @@ def _parser():
     diff.add_argument('--rtol', type=float, default=0.0, help='relative tolerance; left is reference')
     for command in (inspect, diff):
         command.add_argument('--chunk-bytes', type=int, default=1048576, help='streaming chunk size; default 1 MiB, maximum 64 MiB')
+        command.add_argument('--backend', choices=('auto', 'python', 'numpy'), default='auto',
+                             help='numeric backend; auto uses NumPy when installed and otherwise falls back to Python')
         command.add_argument('--json', dest='json_path', type=Path, help='also save JSON to this file')
         command.add_argument('--html', dest='html_path', type=Path, help='save a self-contained offline HTML report')
+        command.add_argument('--html-top-n', type=int, default=1000,
+                             help='maximum tensor rows in HTML, prioritized by alert state; default 1000')
     return parser
 
 
@@ -115,6 +119,25 @@ def _write_outputs(outputs, replace=None):
             shutil.rmtree(state['directory'], ignore_errors=True)
 
 
+def _stdout_is_open():
+    try:
+        os.fstat(sys.stdout.fileno())
+        return True
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
+def _cli_backend(requested):
+    # Some Windows NumPy builds abort during import when fd 1 is closed. Preserve
+    # report publication and controlled exit handling instead of importing it in
+    # that already-degraded output state.
+    if requested != 'python' and not _stdout_is_open():
+        if requested == 'numpy':
+            raise FormatError('NumPy backend cannot initialize while stdout is closed')
+        return 'python'
+    return requested
+
+
 def _write_stdout(text):
     """Write and flush CLI output without leaking stdout failures to shutdown."""
     try:
@@ -142,14 +165,18 @@ def main(argv=None):
     args = None
     try:
         args = _parser().parse_args(argv)
+        if args.html_top_n <= 0:
+            raise FormatError('--html-top-n must be a positive integer')
+        args.backend = _cli_backend(args.backend)
         inputs = [args.input] if args.command == 'inspect' else [args.left, args.right]
         _destinations(args, inputs)
         if args.command == 'inspect':
-            report = inspect_checkpoint(args.input, chunk_bytes=args.chunk_bytes)
+            report = inspect_checkpoint(args.input, chunk_bytes=args.chunk_bytes, backend=args.backend)
         else:
-            report = compare_checkpoints(args.left, args.right, atol=args.atol, rtol=args.rtol, chunk_bytes=args.chunk_bytes)
+            report = compare_checkpoints(args.left, args.right, atol=args.atol, rtol=args.rtol,
+                                         chunk_bytes=args.chunk_bytes, backend=args.backend)
         data = json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False) + '\n'
-        page = render_html(report) if args.html_path is not None else ''
+        page = render_html(report, top_n=args.html_top_n) if args.html_path is not None else ''
         # Revalidate destinations against fresh source ownership immediately
         # before writing; immutable inputs are still required against hostile races.
         _destinations(args, inputs)
