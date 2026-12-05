@@ -8,19 +8,18 @@ reader behavior separately so parser quirks cannot silently redefine the format.
 Contract: https://docs.rs/safetensors/0.8.0/safetensors/#format
 Reader: https://docs.rs/safetensors/0.8.0/src/safetensors/tensor.rs.html
 """
-from contextlib import redirect_stdout
-from dataclasses import dataclass
 import importlib.util
 import io
 import json
-from pathlib import Path
 import struct
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from dataclasses import dataclass
+from pathlib import Path
 
-from weight_witness.cli import main
 from weight_witness.checkpoint import FormatError, load_checkpoint
-
+from weight_witness.cli import main
 
 PAYLOAD = struct.pack('<f', 1.0)
 

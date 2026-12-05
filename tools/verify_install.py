@@ -2,17 +2,19 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import venv
+from pathlib import Path
+
+from weight_witness import __version__
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    wheels = sorted((ROOT/'dist').glob('weight_witness-*.whl'))
+    wheels = sorted((ROOT/'dist').glob(f'weight_witness-{__version__}-*.whl'))
     if len(wheels) != 1:
         raise AssertionError('expected exactly one release wheel in dist')
     wheel = wheels[0]

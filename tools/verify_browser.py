@@ -5,10 +5,11 @@ examples/render_demo.py. Outputs are local test evidence, not usage analytics.
 """
 import argparse
 import json
-from pathlib import Path
 import tempfile
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
 from weight_witness.report import render_html
 
 

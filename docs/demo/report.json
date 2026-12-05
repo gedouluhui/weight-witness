@@ -5,6 +5,7 @@
   "policy": {
     "atol": 0.0,
     "rtol": 0.0,
+    "backend": "numpy",
     "float_dtypes": [
       "F32",
       "F16",
@@ -463,7 +464,7 @@
     "F32/F16/BF16 receive numerical scans. Other supported dtypes are bytewise only, including F64/FP8.",
     "Source size/mtime/inode checks detect ordinary changes, not adversarial writes; use immutable snapshots.",
     "Reports omit absolute paths and metadata values, but tensor and shard names can still disclose information.",
-    "Payloads are fully read; pure-Python numerical scanning favors portability, not GPU-scale throughput."
+    "Payloads are fully read; NumPy acceleration uses bounded vectorized windows and remains a CPU streaming implementation, not a GPU-scale guarantee."
   ],
   "example": "Synthetic weights \u2014 reproducible demo, not a trained model or a performance benchmark."
 }

@@ -1,6 +1,31 @@
 # v0.1.0 verification record
 
-Maintainer-local checks on 2026-11-18. These are observed checks, not external-user, model-quality, security-certification, or large-model performance results.
+Maintainer-local checks on 2026-11-18, with an Unreleased v3 addendum below. These are observed checks, not external-user, model-quality, security-certification, or real-model performance results.
+
+## Unreleased v3 flagship — 2026-11-30
+
+The optional NumPy backend, HTML top-N view, benchmark harness and release-tag trigger were developed test-first. New backend tests initially failed because `backend` and `numpy_backend` did not exist; HTML tests initially failed because `top_n` was unsupported; the benchmark test initially failed because the harness was absent. The final Windows newline-hygiene regressions were also reproduced RED: `python -m unittest tests.test_benchmark tests.test_demo -v` ran 2 tests with 2 failures because generated JSON/HTML contained CRLF. Explicit LF writes made the same 2 tests pass without changing report semantics.
+
+Local environment: Windows 11 AMD64, Intel64 Family 6 Model 154 Stepping 3, 20 logical CPUs, 34,121,420,800 bytes RAM, Python 3.12.3, NumPy 2.4.6, safetensors 0.7.0, Weight Witness source version 0.1.2.
+
+| Check | Actual result | Reproduce |
+|---|---|---|
+| Complete unittest suite | 79 tests discovered: 78 passed, 1 skipped (Windows unprivileged symlink creation) | `python -m unittest discover -s tests -v` |
+| Backend/oracle parity | BF16 bit decoding, NaN/Inf counts, finite-pair metrics, first worst-index ties and chunk invariance pass for portable and NumPy backends | `python -m unittest tests.test_compare tests.test_oracle -v` |
+| HTML top-N | Alert-prioritized selection, summary-first ordering, explicit omissions, escaping and complete `top_n=None` behavior pass | `python -m unittest tests.test_report -v` |
+| Benchmark smoke | 1,000-element harness test and separate 1M smoke completed with equal hashes and positive throughput/RSS evidence | `python -m unittest tests.test_benchmark -v`; `python tools/benchmark_fast.py --sizes 1000000 --repetitions 1 --output artifacts/benchmark-smoke-v3.json` |
+| Published synthetic scales | 1M/100M/1B F32 self-comparisons completed; exact hardware, samples, hashes, peak RSS and throughput are in [benchmarks-v3.json](benchmarks-v3.json) | `python tools/benchmark_fast.py --sizes 1000000 100000000 1000000000 --repetitions 1 --output docs/benchmarks-v3.json` |
+| Browser report | 18 headless Edge checks passed under CSP, including search/filter, keyboard expansion, responsive widths, no-JS rows, hostile-name text and no external requests | `python tools/verify_browser.py --channel msedge` |
+| Build and contents | Wheel and sdist built at unchanged version 0.1.2; NumPy module, benchmark tool/data and `Provides-Extra: fast` metadata verified | `python -m build --no-isolation` plus ZIP/tar inspection |
+| Clean artifact installs | Wheel and sdist each installed with `--no-deps` in a fresh venv outside the checkout; NumPy/torch/safetensors absent; portable backend returned equal/different verdicts | Isolated install smoke using both `dist/weight_witness-0.1.2*` artifacts |
+
+| Elements | Elapsed | Peak RSS | Both-stream throughput |
+|---:|---:|---:|---:|
+| 1,000,000 | 0.204 s | 54.9 MiB | 9.82M elements/s · 0.037 GiB/s |
+| 100,000,000 | 3.989 s | 92.6 MiB | 50.13M elements/s · 0.187 GiB/s |
+| 1,000,000,000 | 53.953 s | 92.6 MiB | 37.07M elements/s · 0.138 GiB/s |
+
+One fresh worker and one timed repetition were used per size with an 8 MiB chunk. File generation is excluded, both tensor streams count toward throughput, repeated reads may be cached, and peak RSS includes Python/NumPy. This is a synthetic CPU scan/hash/metric benchmark, not a cold-disk, GPU, real-model or model-quality result.
 
 ## Environment
 
@@ -42,7 +67,7 @@ The page is explicitly marked synthetic. It is not evidence of a trained model, 
 
 ## Not verified here
 
-- GPU behavior, model quality, multi-billion-parameter throughput/RSS, or real users.
+- GPU behavior, model quality, real-model multi-billion-parameter throughput/RSS, cold-disk behavior, or real users. The Unreleased v3 addendum covers only synthetic CPU self-comparisons through 1B elements.
 - Safari/Firefox, screen readers, or physical mobile devices.
 - Windows symlink behavior on the maintainer's machine. The Linux hosted CI run described below did execute and pass the symlink rejection test.
 - Packed/sub-byte dtypes, unknown future dtypes, nested shard paths, and hostile concurrent writers: outside the declared v0.1 scope.

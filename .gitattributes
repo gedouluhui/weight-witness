@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+# Binary assets are stored verbatim.
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.svg text eol=lf
+*.whl binary
+*.gz binary

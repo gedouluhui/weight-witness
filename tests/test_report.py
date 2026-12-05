@@ -73,6 +73,37 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn('Unknown result', result)
         self.assertNotIn('class="metric"', result)
 
+    def test_top_n_prioritizes_alerts_and_explicitly_reports_omissions(self):
+        data = report()
+        data['tensors'] = []
+        for name, state in (('a.equal', 'equal'), ('b.changed', 'changed'),
+                            ('c.equal', 'equal'), ('d.incompatible', 'incompatible'),
+                            ('e.equal', 'equal')):
+            row = report(name=name)['tensors'][0]
+            row['status'] = state
+            data['tensors'].append(row)
+        data['summary'] = {'total': 5, 'equal': 3, 'changed': 1, 'incompatible': 1}
+        page = self.render(data, top_n=2)
+        self.assertIn('Showing top 2 of 5 tensors', page)
+        self.assertIn('3 lower-priority rows omitted', page)
+        self.assertIn('b.changed', page)
+        self.assertIn('d.incompatible', page)
+        self.assertNotIn('a.equal', page)
+        self.assertNotIn('c.equal', page)
+        self.assertLess(page.index('class="overview"'), page.index('id="review-first"'))
+        self.assertLess(page.index('id="review-first"'), page.index('id="evidence"'))
+
+    def test_top_n_none_keeps_complete_inventory_and_invalid_limits_fail(self):
+        data = report()
+        data['tensors'].append(report(name='second.weight')['tensors'][0])
+        page = self.render(data, top_n=None)
+        self.assertIn('encoder.layer.0.weight', page)
+        self.assertIn('second.weight', page)
+        self.assertNotIn('lower-priority rows omitted', page)
+        for value in (0, -1, True, 1.5):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.render(data, top_n=value)
+
     def test_status_attribute_not_injectable(self):
         data = report(); data['tensors'][0]['status'] = 'x" onclick="alert(1)'
         parser = Tags(); parser.feed(self.render(data))

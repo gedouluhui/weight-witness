@@ -2,10 +2,15 @@
 import hashlib
 import math
 import struct
+from importlib.util import find_spec
 
 from .checkpoint import (
-    DTYPE_BYTES, MAX_CHUNK_BYTES, FormatError, assert_unchanged,
-    iter_tensor_bytes, load_checkpoint,
+    DTYPE_BYTES,
+    MAX_CHUNK_BYTES,
+    FormatError,
+    assert_unchanged,
+    iter_tensor_bytes,
+    load_checkpoint,
 )
 
 FLOAT_DTYPES = ('F32', 'F16', 'BF16')
@@ -22,6 +27,31 @@ LIMITATIONS = [
 def _chunk_check(size):
     if type(size) is not int or not 0 < size <= MAX_CHUNK_BYTES:
         raise FormatError('chunk size must be an integer between 1 and 67108864 bytes')
+
+
+def _backend(value):
+    if type(value) is not str or value not in ('auto', 'python', 'numpy'):
+        raise FormatError("backend must be 'auto', 'python', or 'numpy'")
+    if value == 'python':
+        return value
+    try:
+        available = find_spec('numpy') is not None
+    except (ImportError, ValueError):
+        available = False
+    if not available:
+        if value == 'numpy':
+            raise FormatError("NumPy backend requested but NumPy is unavailable; "
+                              "install weight-witness[fast] or use backend='python'")
+        return 'python'
+    return 'numpy'
+
+
+def _limitations(backend):
+    result = list(LIMITATIONS)
+    if backend == 'numpy':
+        result[-1] = ('Payloads are fully read; NumPy acceleration uses bounded vectorized windows '
+                      'and remains a CPU streaming implementation, not a GPU-scale guarantee.')
+    return result
 
 
 def _tolerance(value, label):
@@ -71,10 +101,14 @@ def _descriptor(tensor, digest):
             'nbytes': tensor.nbytes, 'sha256': digest}
 
 
-def _scan(tensor, chunk):
+def _scan(tensor, chunk, backend):
     hasher = hashlib.sha256()
     nonfinite = None
     if tensor.dtype in FLOAT_DTYPES:
+        if backend == 'numpy':
+            from .numpy_backend import scan
+            digest, nonfinite = scan(tensor, chunk)
+            return _descriptor(tensor, digest), nonfinite
         nonfinite = sum(not math.isfinite(v) for v in _values(tensor, chunk, hasher))
     else:
         for block in iter_tensor_bytes(tensor, chunk):
@@ -82,7 +116,11 @@ def _scan(tensor, chunk):
     return _descriptor(tensor, hasher.hexdigest()), nonfinite
 
 
-def _metrics(left, right, chunk, atol, rtol):
+def _metrics(left, right, chunk, atol, rtol, backend):
+    if backend == 'numpy':
+        from .numpy_backend import metrics
+        result, left_digest, right_digest = metrics(left, right, chunk, atol, rtol)
+        return result, _descriptor(left, left_digest), _descriptor(right, right_digest)
     lh, rh = hashlib.sha256(), hashlib.sha256()
     lv, rv = _values(left, chunk, lh), _values(right, chunk, rh)
     absolute, squared = _Sum(), _Sum()
@@ -91,7 +129,7 @@ def _metrics(left, right, chunk, atol, rtol):
     # Same shape and dtype were verified before entering. zip exhausts both
     # streams on every nonempty equal-length tensor; explicitly drain to run
     # both generators' EOF validation, including the empty case.
-    for i, (a, b) in enumerate(zip(lv, rv)):
+    for i, (a, b) in enumerate(zip(lv, rv, strict=False)):
         count += 1
         fa, fb = math.isfinite(a), math.isfinite(b)
         bad_left += not fa
@@ -125,22 +163,23 @@ def _source(cp):
     return {'files': [p.name for p in cp.files], 'header_sha256': dict(sorted(cp.headers.items()))}
 
 
-def inspect_checkpoint(path, *, chunk_bytes=1048576):
+def inspect_checkpoint(path, *, chunk_bytes=1048576, backend='auto'):
     """Fully hash payloads and numerically inspect supported floating dtypes."""
     _chunk_check(chunk_bytes)
+    backend = _backend(backend)
     cp = load_checkpoint(path)
     assert_unchanged(cp)
     rows, total_bad = [], 0
     for name, tensor in sorted(cp.tensors.items()):
-        descriptor, bad = _scan(tensor, chunk_bytes)
+        descriptor, bad = _scan(tensor, chunk_bytes, backend)
         total_bad += bad or 0
         rows.append({'name': name, **descriptor, 'nonfinite': bad})
     assert_unchanged(cp)
-    limitations = list(LIMITATIONS)
+    limitations = _limitations(backend)
     if not rows:
         limitations.append('EMPTY CHECKPOINT: no tensor payloads were audited.')
     return {
-        'schema_version': 1, 'kind': 'inspect',
+        'schema_version': 1, 'kind': 'inspect', 'backend': backend,
         'status': 'nonfinite' if total_bad else 'valid',
         'sources': {'input': _source(cp)},
         'summary': {'tensors': len(rows), 'files': len(cp.files),
@@ -149,7 +188,7 @@ def inspect_checkpoint(path, *, chunk_bytes=1048576):
     }
 
 
-def compare_checkpoints(left, right, *, atol=0.0, rtol=0.0, chunk_bytes=1048576):
+def compare_checkpoints(left, right, *, atol=0.0, rtol=0.0, chunk_bytes=1048576, backend='auto'):
     """Compare tensors by name, independent of shard layout.
 
 Tolerance reference is LEFT: abs(right-left) <= atol + rtol*abs(left).
@@ -157,6 +196,7 @@ Exact byte equality and numerical closeness are separate statuses.
 """
     atol, rtol = _tolerance(atol, 'atol'), _tolerance(rtol, 'rtol')
     _chunk_check(chunk_bytes)
+    backend = _backend(backend)
     a, b = load_checkpoint(left), load_checkpoint(right)
     assert_unchanged(a)
     assert_unchanged(b)
@@ -167,17 +207,17 @@ Exact byte equality and numerical closeness are separate statuses.
         ld = rd = metrics = None
         bad_left = bad_right = None
         if lt is None:
-            rd, bad_right = _scan(rt, chunk_bytes)
+            rd, bad_right = _scan(rt, chunk_bytes, backend)
             status = 'added'
         elif rt is None:
-            ld, bad_left = _scan(lt, chunk_bytes)
+            ld, bad_left = _scan(lt, chunk_bytes, backend)
             status = 'removed'
         elif lt.shape != rt.shape or lt.dtype != rt.dtype:
-            ld, bad_left = _scan(lt, chunk_bytes)
-            rd, bad_right = _scan(rt, chunk_bytes)
+            ld, bad_left = _scan(lt, chunk_bytes, backend)
+            rd, bad_right = _scan(rt, chunk_bytes, backend)
             status = 'incompatible'
         elif lt.dtype in FLOAT_DTYPES:
-            metrics, ld, rd = _metrics(lt, rt, chunk_bytes, atol, rtol)
+            metrics, ld, rd = _metrics(lt, rt, chunk_bytes, atol, rtol, backend)
             bad_left, bad_right = metrics['nonfinite_left'], metrics['nonfinite_right']
             if bad_left or bad_right or metrics['outside_tolerance']:
                 status = 'changed'
@@ -186,8 +226,8 @@ Exact byte equality and numerical closeness are separate statuses.
             else:
                 status = 'close'
         else:
-            ld, bad_left = _scan(lt, chunk_bytes)
-            rd, bad_right = _scan(rt, chunk_bytes)
+            ld, bad_left = _scan(lt, chunk_bytes, backend)
+            rd, bad_right = _scan(rt, chunk_bytes, backend)
             status = 'equal' if ld['sha256'] == rd['sha256'] else 'changed'
         rows.append({'name': name, 'status': status, 'left': ld, 'right': rd, 'metrics': metrics,
                      'nonfinite_left': bad_left, 'nonfinite_right': bad_right})
@@ -197,13 +237,14 @@ Exact byte equality and numerical closeness are separate statuses.
     assert_unchanged(a)
     assert_unchanged(b)
     different = any(summary[k] for k in ('changed', 'added', 'removed', 'incompatible'))
-    limitations = list(LIMITATIONS)
+    limitations = _limitations(backend)
     if not rows:
         limitations.append('EMPTY CHECKPOINTS: no tensor payloads were compared.')
     return {
         'schema_version': 1, 'kind': 'diff',
         'status': 'different' if different else ('close' if summary['close'] else 'equal'),
-        'policy': {'atol': atol, 'rtol': rtol, 'float_dtypes': list(FLOAT_DTYPES),
+        'policy': {'atol': atol, 'rtol': rtol, 'backend': backend,
+                   'float_dtypes': list(FLOAT_DTYPES),
                    'other_dtypes': 'exact payload byte equality only'},
         'summary': summary, 'sources': {'left': _source(a), 'right': _source(b)},
         'tensors': rows, 'limitations': limitations,

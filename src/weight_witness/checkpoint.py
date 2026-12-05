@@ -4,14 +4,14 @@ This module validates structure, not numerical health or model quality. It never
 imports a model or evaluates serialized code. Concurrent hostile writers require
 an external immutable snapshot; stat fingerprints are a best-effort race check.
 """
-from dataclasses import dataclass
 import hashlib
 import json
 import math
-from pathlib import Path
 import stat
 import struct
-from typing import Iterator
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
 
 
 class FormatError(ValueError):
@@ -134,7 +134,7 @@ def _read_file(path, header_budget, tensor_budget):
     metadata = header.get('__metadata__', {})
     if not isinstance(metadata, dict) or any(not isinstance(v, str) for v in metadata.values()):
         raise FormatError(f'{path.name}: metadata must map strings to strings')
-    tensors = {}
+    tensors: dict[str, TensorInfo] = {}
     spans = []
     origin = 8 + length
     data_size = before[0] - origin
