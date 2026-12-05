@@ -9,3 +9,9 @@ artifacts/
 .pytest_cache/
 *.tmp
 docs/IMPLEMENTATION.md
+
+# Local verification virtualenvs
+.venv*/
+
+# Internal planning notes
+.superpowers/

@@ -10,7 +10,6 @@ from importlib import import_module
 
 from .checkpoint import DTYPE_BYTES, FormatError, iter_tensor_bytes
 
-
 REDUCTION_WINDOW_ELEMENTS = 65536
 
 
@@ -85,7 +84,7 @@ def metrics(left, right, chunk_bytes, atol, rtol):
     absolute, squared = _Sum(), _Sum()
     count = finite = changed = outside = bad_left = bad_right = 0
     maximum = worst = None
-    for a, b in zip(left_values, right_values):
+    for a, b in zip(left_values, right_values, strict=False):
         count += int(a.size)
         finite_left = np.isfinite(a)
         finite_right = np.isfinite(b)

@@ -2,10 +2,10 @@ import hashlib
 import importlib.util
 import json
 import math
-from pathlib import Path
 import struct
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 
@@ -205,6 +205,41 @@ class CompareTests(unittest.TestCase):
         r = self.compare([3e38, -3e38], [-3e38, 3e38])
         self.assertTrue(math.isfinite(r['tensors'][0]['metrics']['rmse']))
         json.dumps(r, allow_nan=False)
+
+
+@unittest.skipIf(importlib.util.find_spec('numpy') is not None,
+                 'requires NumPy to be genuinely absent (run in .venv-nonumpy)')
+class NumpyAbsentTests(unittest.TestCase):
+    """Prove the optional backend stays optional with no NumPy installed."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.left, self.right = self.root/'left.safetensors', self.root/'right.safetensors'
+
+    def test_package_and_backend_module_import_without_numpy(self):
+        import sys
+
+        self.assertIsNone(importlib.util.find_spec('numpy'), 'this test must run where NumPy is absent')
+        import weight_witness  # noqa: F401
+        from weight_witness import numpy_backend  # noqa: F401
+        self.assertNotIn('numpy', sys.modules, 'importing the backend must not import NumPy')
+
+    def test_core_path_works_and_explicit_numpy_fails(self):
+        from weight_witness import compare
+        from weight_witness.checkpoint import FormatError
+        fixture(self.left, [1.0, 2.0, 3.0])
+        fixture(self.right, [1.0, 5.0, 3.0])
+        auto = compare.compare_checkpoints(self.left, self.right, backend='auto')
+        self.assertEqual(auto['policy']['backend'], 'python')
+        self.assertEqual(auto['status'], 'different')
+        portable = compare.compare_checkpoints(self.left, self.right, backend='python')
+        self.assertEqual(portable['tensors'][0]['metrics']['max_abs'], 3.0)
+        inspect = compare.inspect_checkpoint(self.left, backend='python')
+        self.assertEqual(inspect['status'], 'valid')
+        with self.assertRaisesRegex(FormatError, 'NumPy'):
+            compare.compare_checkpoints(self.left, self.right, backend='numpy')
 
 
 if __name__ == '__main__': unittest.main()

@@ -1,8 +1,8 @@
 """Self-contained, offline, progressively enhanced audit evidence."""
 import base64
 import hashlib
-import html
 import heapq
+import html
 import json
 
 CSS = """
@@ -97,7 +97,9 @@ def render_html(report: dict, *, top_n=1000) -> str:
     keys = ('tensors', 'files', 'bytes', 'nonfinite') if inspect else ('total', 'equal', 'close', 'changed', 'added', 'removed', 'incompatible')
     metrics = ''.join(f'<div class="metric"><b>{_e(summary.get(k, 0))}</b><span>{_e(k)}</span></div>' for k in keys)
     selected, omitted = _selected_rows(rows, top_n, inspect)
-    strip, table, review = [], [], []
+    strip: list[str] = []
+    table: list[str] = []
+    review: list[str] = []
     for i, (_, row) in enumerate(selected):
         state = _row_state(row, inspect)
         name = str(row.get('name', ''))

@@ -1,10 +1,9 @@
 import importlib.util
 import json
-import os
-from pathlib import Path
 import struct
 import tempfile
 import unittest
+from pathlib import Path
 
 
 def write_tensor_file(path, entries=None, payload=None, raw_header=None):

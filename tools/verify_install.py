@@ -2,11 +2,11 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import venv
+from pathlib import Path
 
 from weight_witness import __version__
 

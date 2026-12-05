@@ -1,5 +1,11 @@
 # Weight Witness
 
+[![CI](https://github.com/gedouluhui/weight-witness/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/weight-witness/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/gedouluhui/weight-witness?label=release&sort=semver)](https://github.com/gedouluhui/weight-witness/releases)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://github.com/gedouluhui/weight-witness/blob/main/pyproject.toml)
+[![License](https://img.shields.io/github/license/gedouluhui/weight-witness)](LICENSE)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/gedouluhui/weight-witness/badge)](https://securityscorecards.dev/viewer/?uri=github.com/gedouluhui/weight-witness)
+
 **What changed in your checkpoint? Follow the bytes.**
 
 Audit local safetensors shard ownership and compare tensor values, without loading a model, importing PyTorch, executing pickle, or sending data anywhere.

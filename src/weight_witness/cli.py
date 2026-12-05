@@ -3,10 +3,11 @@ import argparse
 import errno
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
 import tempfile
+from pathlib import Path
+from typing import TypedDict
 
 from . import __version__
 from .checkpoint import FormatError, load_checkpoint
@@ -41,12 +42,22 @@ def _parser():
     return parser
 
 
+class _Transaction(TypedDict):
+    directory: Path
+    target: Path
+    staged: Path
+    backup: Path
+    backed_up: bool
+    prepared: bool
+    published: bool
+
+
 def _destinations(args, inputs):
-    protected = set()
+    protected: set[Path] = set()
     for source in inputs:
         cp = load_checkpoint(source)
         protected.update(p.resolve() for p in cp.fingerprints)
-    destinations = []
+    destinations: list[Path] = []
     for path in (args.json_path, args.html_path):
         if path is None:
             continue
@@ -71,7 +82,7 @@ def _write_outputs(outputs, replace=None):
     If restoration itself fails, transaction directories are retained so the
     original reports remain available for manual recovery.
     """
-    transactions = []
+    transactions: list[_Transaction] = []
     replace = os.replace if replace is None else replace
     try:
         for path, content in outputs:
@@ -79,9 +90,9 @@ def _write_outputs(outputs, replace=None):
                 continue
             target = Path(path).resolve()
             directory = Path(tempfile.mkdtemp(dir=target.parent, prefix='.weight-witness-'))
-            state = {'directory': directory, 'target': target, 'staged': directory / 'new',
-                     'backup': directory / 'old', 'backed_up': False,
-                     'prepared': False, 'published': False}
+            state: _Transaction = {'directory': directory, 'target': target, 'staged': directory / 'new',
+                                   'backup': directory / 'old', 'backed_up': False,
+                                   'prepared': False, 'published': False}
             transactions.append(state)
             with state['staged'].open('w', encoding='utf8', newline='\n') as stream:
                 stream.write(content)

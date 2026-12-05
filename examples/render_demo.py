@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+
 from weight_witness.compare import compare_checkpoints
 from weight_witness.report import render_html
 

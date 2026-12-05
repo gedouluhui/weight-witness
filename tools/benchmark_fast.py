@@ -7,10 +7,8 @@ timing. Throughput counts both streams read by the comparison; peak RSS is the
 worker process high-water mark, including Python and NumPy.
 """
 import argparse
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import platform
 import statistics
 import struct
@@ -18,6 +16,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SIZES = (1_000_000, 100_000_000, 1_000_000_000)
@@ -91,6 +91,7 @@ def processor_name():
 
 def hardware():
     import numpy as np
+
     from weight_witness import __version__
 
     return {

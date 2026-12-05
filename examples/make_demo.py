@@ -7,9 +7,9 @@ valid-file / invalid-index counterexample.
 import argparse
 import json
 import math
-from pathlib import Path
 import shutil
 import struct
+from pathlib import Path
 
 
 def save(path, tensors):

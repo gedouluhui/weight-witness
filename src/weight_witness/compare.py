@@ -1,12 +1,16 @@
 """Streaming payload fingerprints and explicitly scoped numerical comparisons."""
 import hashlib
 import math
-from importlib.util import find_spec
 import struct
+from importlib.util import find_spec
 
 from .checkpoint import (
-    DTYPE_BYTES, MAX_CHUNK_BYTES, FormatError, assert_unchanged,
-    iter_tensor_bytes, load_checkpoint,
+    DTYPE_BYTES,
+    MAX_CHUNK_BYTES,
+    FormatError,
+    assert_unchanged,
+    iter_tensor_bytes,
+    load_checkpoint,
 )
 
 FLOAT_DTYPES = ('F32', 'F16', 'BF16')
@@ -125,7 +129,7 @@ def _metrics(left, right, chunk, atol, rtol, backend):
     # Same shape and dtype were verified before entering. zip exhausts both
     # streams on every nonempty equal-length tensor; explicitly drain to run
     # both generators' EOF validation, including the empty case.
-    for i, (a, b) in enumerate(zip(lv, rv)):
+    for i, (a, b) in enumerate(zip(lv, rv, strict=False)):
         count += 1
         fa, fb = math.isfinite(a), math.isfinite(b)
         bad_left += not fa
