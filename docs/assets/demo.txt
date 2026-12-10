@@ -1,0 +1,10 @@
+$ weight-witness diff artifacts/demo/base artifacts/demo/resharded --json equal.json > diff.log 2>&1
+# exit 0: the same tensors re-sharded into a different layout
+
+$ weight-witness diff artifacts/demo/base artifacts/demo/candidate --json diff.json > diff.log 2>&1
+# exit 1: the candidate's values differ
+
+$ weight-witness inspect artifacts/demo/broken
+{"schema_version": 1, "kind": "inspect", "status": "error", "error": "'encoder.0.attention.k_proj.weight': index ownership differs from actual shard model-00001-of-00002.safetensors"}
+# exit 2: a shard index that claims a tensor it does not own
+

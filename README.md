@@ -14,6 +14,10 @@ Audit local safetensors shard ownership and compare tensor values, without loadi
 
 [![Audit tests](https://github.com/gedouluhui/weight-witness/actions/workflows/ci.yml/badge.svg)](https://github.com/gedouluhui/weight-witness/actions/workflows/ci.yml)
 
+![Recorded terminal session](docs/assets/demo.svg)
+
+*The committed demo artifacts are compared three ways: a re-sharded copy is equal, the candidate's values differ, and a shard index that claims a tensor it does not own is refused. Paths shortened; every other character is the recorded output. Raw transcript: [docs/assets/demo.txt](docs/assets/demo.txt).*
+
 > Experimental v0.1.2. Original code under MIT. No GPU or API key. The base install has no third-party runtime dependencies; the optional `[fast]` extra adds NumPy. A weight-artifact check is **not** a model-quality, provenance, or security verdict.
 
 ![Actual synthetic checkpoint diff report](docs/demo/preview.png)
