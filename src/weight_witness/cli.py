@@ -20,8 +20,15 @@ class _Parser(argparse.ArgumentParser):
         raise FormatError('arguments: ' + message)
 
 
+_EXAMPLES = """examples:
+  weight-witness inspect artifacts/demo/resharded
+  weight-witness diff artifacts/demo/base artifacts/demo/resharded
+"""
+
 def _parser():
-    parser = _Parser(prog='weight-witness', description='Offline safetensors shard audit and checkpoint diff; no model loading.')
+    parser = _Parser(prog='weight-witness', description='Offline safetensors shard audit and checkpoint diff; no model loading.',
+        epilog=_EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--version', action='version', version=f'%(prog)s {__version__}')
     commands = parser.add_subparsers(dest='command', required=True)
     inspect = commands.add_parser('inspect', help='validate shards, hash payloads and scan supported floats')
