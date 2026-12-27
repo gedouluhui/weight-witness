@@ -21,6 +21,7 @@ class _Parser(argparse.ArgumentParser):
 
 
 _EXAMPLES = """examples:
+  python examples/make_demo.py --output artifacts/demo
   weight-witness inspect artifacts/demo/resharded
   weight-witness diff artifacts/demo/base artifacts/demo/resharded
 """
